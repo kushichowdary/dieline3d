@@ -1,0 +1,6 @@
+{
+  "name": "Dieline3D",
+  "description": "Engineering-grade 2D dieline parser and interactive 3D folding box studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
