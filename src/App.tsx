@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
-import { Viewport3D } from './components/Viewport3D';
+import { CameraPreset, Viewport3D } from './components/Viewport3D';
 import { MaterialMode } from './three/boxBuilder';
 import {
   loadSampleDieline,
@@ -15,9 +15,14 @@ export default function App() {
   const [dieline, setDieline] = useState<ParsedDieline>(() => loadSampleDieline('printed'));
   const [foldProgress, setFoldProgress] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playDirection, setPlayDirection] = useState<1 | -1>(1);
+  const [playSpeed, setPlaySpeed] = useState<number>(1);
   const [materialMode, setMaterialMode] = useState<MaterialMode>('dieline');
   const [showLines, setShowLines] = useState<boolean>(true);
-  const [resetCounter, setResetCounter] = useState<number>(0);
+  const [cameraRequest, setCameraRequest] = useState<{ preset: CameraPreset; seq: number }>({
+    preset: 'iso',
+    seq: 0,
+  });
   const [isParsing, setIsParsing] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [sidebarOpenMobile, setSidebarOpenMobile] = useState<boolean>(false);
@@ -31,7 +36,7 @@ export default function App() {
       setDieline(parsed);
       setFoldProgress(0);
       setMaterialMode('dieline');
-      setResetCounter((c) => c + 1);
+      setCameraRequest((prev) => ({ preset: 'iso', seq: prev.seq + 1 }));
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Unable to parse the uploaded dieline file.',
@@ -49,7 +54,7 @@ export default function App() {
     setDieline(parsed);
     setFoldProgress(0);
     setMaterialMode('dieline');
-    setResetCounter((c) => c + 1);
+    setCameraRequest((prev) => ({ preset: 'iso', seq: prev.seq + 1 }));
   }, []);
 
   const handlePlayToggle = useCallback(() => {
@@ -57,67 +62,81 @@ export default function App() {
       setIsPlaying(false);
       return;
     }
-    if (foldProgress >= 0.995) {
+    if (playDirection === 1 && foldProgress >= 0.995) {
       setFoldProgress(0);
+    } else if (playDirection === -1 && foldProgress <= 0.005) {
+      setFoldProgress(1);
     }
     setIsPlaying(true);
-  }, [isPlaying, foldProgress]);
+  }, [isPlaying, playDirection, foldProgress]);
 
   const handleStopPlaying = useCallback(() => {
     setIsPlaying(false);
   }, []);
 
-  const handleResetView = useCallback(() => {
-    setResetCounter((c) => c + 1);
+  const handleToggleDirection = useCallback(() => {
+    setPlayDirection((d) => (d === 1 ? -1 : 1));
+  }, []);
+
+  const handleCycleSpeed = useCallback(() => {
+    setPlaySpeed((s) => (s === 1 ? 0.5 : s === 0.5 ? 2 : 1));
+  }, []);
+
+  const handleSelectCamera = useCallback((preset: CameraPreset) => {
+    setCameraRequest((prev) => ({ preset, seq: prev.seq + 1 }));
   }, []);
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-[#060a12] text-slate-100">
-      {/* Subtle ambient caustic glows behind floating glass surfaces */}
+    <div className="relative flex h-screen w-screen overflow-hidden bg-[#0c0e10] text-[#f5f2eb]">
+      {/* Restrained tungsten drafting lamp & sage cutting-mat ambient light pools */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
       >
         <div
-          className="absolute -top-32 -left-24 h-[460px] w-[460px] rounded-full opacity-55"
+          className="absolute -top-44 -left-24 h-[520px] w-[520px] rounded-full opacity-55"
           style={{
             background:
-              'radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0.06) 46%, transparent 72%)',
+              'radial-gradient(circle, rgba(230, 162, 60, 0.2) 0%, rgba(168, 114, 42, 0.06) 46%, transparent 72%)',
           }}
         />
         <div
-          className="absolute -bottom-40 left-[220px] h-[520px] w-[520px] rounded-full opacity-45"
+          className="absolute -bottom-48 left-[180px] h-[560px] w-[560px] rounded-full opacity-50"
           style={{
             background:
-              'radial-gradient(circle, rgba(99, 102, 241, 0.26) 0%, rgba(30, 58, 138, 0.08) 48%, transparent 72%)',
+              'radial-gradient(circle, rgba(74, 112, 92, 0.22) 0%, rgba(34, 52, 44, 0.08) 48%, transparent 74%)',
           }}
         />
         <div
-          className="absolute -top-36 right-[-80px] h-[440px] w-[440px] rounded-full opacity-40"
+          className="absolute -top-36 right-[-100px] h-[440px] w-[440px] rounded-full opacity-40"
           style={{
             background:
-              'radial-gradient(circle, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.06) 52%, transparent 74%)',
+              'radial-gradient(circle, rgba(238, 224, 198, 0.14) 0%, rgba(44, 42, 38, 0.05) 52%, transparent 74%)',
           }}
         />
       </div>
 
-      {/* Main 3D Studio Viewport fills full screen so floating glass refracts the scene */}
+      {/* Main 3D Studio Viewport fills full screen */}
       <main className="relative z-10 h-full w-full flex-1">
         <Viewport3D
           dieline={dieline}
           foldProgress={foldProgress}
           isPlaying={isPlaying}
+          playDirection={playDirection}
+          playSpeed={playSpeed}
           materialMode={materialMode}
           showLines={showLines}
-          resetCounter={resetCounter}
+          cameraRequest={cameraRequest}
           onFoldChange={setFoldProgress}
           onPlayToggle={handlePlayToggle}
           onStopPlaying={handleStopPlaying}
-          onResetView={handleResetView}
+          onToggleDirection={handleToggleDirection}
+          onCycleSpeed={handleCycleSpeed}
+          onSelectCamera={handleSelectCamera}
         />
       </main>
 
-      {/* Floating Liquid Glass Sidebar (desktop) & slide-over drawer (mobile) */}
+      {/* Floating Smoked-Acetate Sidebar (desktop) & slide-over drawer (mobile) */}
       <div
         className={`${
           sidebarOpenMobile
@@ -145,7 +164,7 @@ export default function App() {
           type="button"
           aria-label="Close sidebar"
           onClick={() => setSidebarOpenMobile(false)}
-          className="fixed inset-0 z-30 bg-black/55 md:hidden"
+          className="fixed inset-0 z-30 bg-black/60 md:hidden"
         />
       )}
 
@@ -153,7 +172,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => setSidebarOpenMobile((o) => !o)}
-        className="liquid-glass-btn fixed top-4 left-4 z-50 flex h-10 w-10 items-center justify-center rounded-full text-slate-100 md:hidden"
+        className="liquid-glass-btn fixed top-4 left-4 z-50 flex h-10 w-10 items-center justify-center rounded-full text-[#f5f2eb] md:hidden"
         aria-label={sidebarOpenMobile ? 'Close sidebar' : 'Open sidebar'}
       >
         {sidebarOpenMobile ? (
