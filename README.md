@@ -1,45 +1,35 @@
-# Dieline3D
+# Dieline3D — 2D Dieline to 3D Folding Box
 
-Convert flat 2D box dielines (PNG, JPG, or SVG) into an interactive, staged 3D folding carton directly in the browser using React, TypeScript, Tailwind CSS, and pure Three.js.
+A browser-based 3D packaging visualizer that parses a flat 2D box cutting layout (dieline), constructs its 3D geometry, and animates it folding into a closed box in real time.
 
-No backend or API keys are required—all image parsing, UV mapping, texture generation, and 3D folding run client-side.
+## Features
+- **Browser-Based Upload:** Drag and drop `.png`, `.jpg`, or `.svg` dieline files (plus a built-in sample straight tuck-end carton).
+- **Automated Cut & Crease Parsing:** Scans pixel data on an offscreen HTML5 Canvas to separate red cut boundaries from green/blue crease lines and extract panel dimensions.
+- **Hierarchical 3D Folding:** Uses a nested parent-child `THREE.Group` pivot tree so rotating a base wall naturally carries all attached lids, dust flaps, and tuck flaps.
+- **Staged Folding Animation:** Smoothly folds panels in sequence (side walls & dust flaps → main walls → top/bottom lids & tuck flaps) to prevent self-intersection.
+- **Interactive Controls:** Play/Pause animation, manual fold-progress scrubber (`0%` flat ↔ `100%` closed), `OrbitControls` (rotate/zoom/pan), and material toggles (Dieline Texture, Kraft Cardboard, Matte White).
 
-## Local Development
+## How the Folding Math Works
+1. **2D Parsing (`src/utils/dielineParser.ts`):**
+   - Renders the uploaded image onto an offscreen canvas and computes horizontal and vertical projection profiles of red (cut) and green/blue (crease) pixels.
+   - Extracts normalized panel widths, heights, depths, and UV coordinates so the original 2D dieline can be mapped directly onto the 3D faces.
+2. **Pivot Tree Construction (`src/three/boxBuilder.ts`):**
+   - Instead of rotating panels around their centers, each panel is offset inside a pivot `THREE.Group` placed **exact to its shared crease line**.
+   - Panels are parented in kinematic order (e.g., `Base → Back Wall → Top Lid → Tuck Flap`). Applying a local X or Z rotation (`0` to `π/2` radians) to each pivot folds the entire structure cleanly without manual world-space matrix recalculations.
 
-**Prerequisites:** Node.js `>= 20.19.0` and npm (or Bun).
+## Tech Stack
+- **Frontend:** React, TypeScript, Tailwind CSS
+- **3D Engine:** Three.js (`three` + `OrbitControls`)
+- **2D Image Processing:** HTML5 Canvas API
 
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-### Available Scripts
-
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start the Vite development server on port `3000` |
-| `npm run lint` | Run TypeScript type checking (`tsc --noEmit`) |
-| `npm run build` | Build the optimized static bundle into `dist/` |
-| `npm run preview` | Preview `dist/` locally via Vite on port `3000` |
-| `npm start` | Serve `dist/` with the zero-dependency production server (`server.mjs`) |
-
-## Deployment
-
-### Vercel
-Push this repository and import it into Vercel. `vercel.json` is pre-configured with the build command (`npm run build`), output directory (`dist`), SPA fallback, and immutable asset caching.
-
-### Netlify
-Import the repository into Netlify. `netlify.toml` is pre-configured with the build command, `dist` publish directory, and SPA redirect.
-
-### Docker / Cloud Run / Fly.io / Railway
-A multi-stage `Dockerfile` builds the static assets and serves them from a minimal Node 22 Alpine runtime using `server.mjs` (exposes `$PORT`, defaults to `3000`, includes `/healthz`).
-
-```bash
-docker build -t dieline3d .
-docker run -p 3000:3000 dieline3d
-```
-
-### Static Hosting (GitHub Pages, S3, Cloudflare Pages)
-Run `npm run build` and upload the contents of `dist/`. Relative asset paths (`base: './'`) are enabled in `vite.config.ts` so the app works from both root domains and subpaths.
+## Project Structure
+```text
+src/
+├── utils/
+│   └── dielineParser.ts   # Offscreen canvas pixel scanning & panel extraction
+├── three/
+│   └── boxBuilder.ts      # 3D mesh generation & parent-child pivot hierarchy
+├── components/
+│   ├── Viewport3D.tsx     # Three.js scene, studio lighting, OrbitControls & loop
+│   └── Sidebar.tsx        # Uploader, 2D dieline preview & fold controls
+└── App.tsx
